@@ -2,9 +2,11 @@ package com.gpl.live
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.view.SurfaceHolder
 import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -17,7 +19,7 @@ import com.pedro.common.ConnectChecker
 import com.pedro.library.rtmp.RtmpCamera2
 import com.pedro.library.view.OpenGlView
 
-class MainActivity : AppCompatActivity(), ConnectChecker {
+class MainActivity : AppCompatActivity(), ConnectChecker, SurfaceHolder.Callback {
 
     private lateinit var openGlView: OpenGlView
     private lateinit var rtmpCamera2: RtmpCamera2
@@ -27,6 +29,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
     private lateinit var etRtmpUrl: EditText
     private lateinit var btnStartStop: Button
     private var isOverlayVisible = false
+
+    private val prefs by lazy {
+        getSharedPreferences("GPL_LIVE_PREFS", Context.MODE_PRIVATE)
+    }
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +46,10 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         etRtmpUrl = findViewById(R.id.etRtmpUrl)
         btnStartStop = findViewById(R.id.btnStartStop)
         val btnSwitchCamera = findViewById<Button>(R.id.btnSwitchCamera)
+
+        // पहले से सेव किए गए RTMP और Overlay URL वापस लोड करें
+        etRtmpUrl.setText(prefs.getString("rtmp_url", ""))
+        etOverlayUrl.setText(prefs.getString("overlay_url", ""))
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
@@ -65,6 +75,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                     Toast.makeText(this, "पहले ऊपर Overlay URL डालें", Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
+                prefs.edit().putString("overlay_url", url).apply()
                 overlayWebView.loadUrl(url)
                 overlayWebView.visibility = View.VISIBLE
                 btnToggleOverlay.text = "ओवरले OFF"
@@ -78,6 +89,7 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         }
 
         rtmpCamera2 = RtmpCamera2(openGlView, this)
+        openGlView.holder.addCallback(this)
 
         btnStartStop.setOnClickListener {
             val url = etRtmpUrl.text.toString().trim()
@@ -85,6 +97,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                 Toast.makeText(this, "कृपया RTMP Stream URL डालें", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            prefs.edit().putString("rtmp_url", url).apply()
+
             if (!rtmpCamera2.isStreaming) {
                 if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                     rtmpCamera2.startStream(url)
@@ -103,6 +117,36 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
                 rtmpCamera2.switchCamera()
             } catch (e: Exception) {
                 Toast.makeText(this, "कैमरा बदलने में दिक्कत: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // ऐप खुलते ही कैमरा प्रीव्यू अपने आप चालू करने के लिए
+    override fun surfaceCreated(holder: SurfaceHolder) {}
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            if (!rtmpCamera2.isOnPreview) {
+                rtmpCamera2.startPreview()
+            }
+        }
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (rtmpCamera2.isStreaming) {
+            rtmpCamera2.stopStream()
+            btnStartStop.text = "LIVE शुरू करें"
+        }
+        if (rtmpCamera2.isOnPreview) {
+            rtmpCamera2.stopPreview()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (!rtmpCamera2.isOnPreview) {
+                rtmpCamera2.startPreview()
             }
         }
     }
