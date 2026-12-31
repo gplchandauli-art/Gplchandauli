@@ -2,61 +2,100 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:keepScreenOn="true">
+    android:background="#000000">
 
-    <!-- 1. कैमरा प्रीव्यू और स्ट्रीमिंग सरफेस -->
+    <!-- पूरा साफ़ कैमरा व्यू -->
     <com.pedro.library.view.OpenGlView
         android:id="@+id/openGlView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- 2. स्कोरकार्ड के लिए ट्रांसपेरेंट WebView -->
+    <!-- ओवरले WebView (डिफ़ॉल्ट रूप से बंद / GONE रहेगा) -->
     <WebView
         android:id="@+id/overlayWebView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@android:color/transparent" />
+        android:background="@android:color/transparent"
+        android:visibility="gone" />
 
-    <!-- 3. कंट्रोल पैनल -->
+    <!-- ऊपर का छोटा ओवरले कंट्रोल बार -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
+        android:padding="10dp"
+        android:background="#80000000"
+        android:gravity="center_vertical">
+
+        <EditText
+            android:id="@+id/etOverlayUrl"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:hint="Overlay URL (Optional)"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#CCCCCC"
+            android:textSize="12sp"
+            android:background="#40FFFFFF"
+            android:paddingHorizontal="10dp"
+            android:singleLine="true" />
+
+        <Button
+            android:id="@+id/btnToggleOverlay"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:text="ओवरले ON"
+            android:textSize="12sp"
+            android:backgroundTint="#2E7D32"
+            android:textColor="#FFFFFF" />
+    </LinearLayout>
+
+    <!-- नीचे के मुख्य लाइव कंट्रोल बटन -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="#80000000"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:padding="12dp"
+        android:background="#99000000">
 
         <EditText
             android:id="@+id/etRtmpUrl"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="42dp"
             android:hint="rtmp://a.rtmp.youtube.com/live2/आपकी-स्ट्रीम-की"
             android:textColor="#FFFFFF"
             android:textColorHint="#CCCCCC"
             android:textSize="13sp"
-            android:singleLine="true" />
+            android:background="#40FFFFFF"
+            android:paddingHorizontal="12dp"
+            android:singleLine="true"
+            android:layout_marginBottom="8dp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="6dp">
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btnStartStop"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:text="LIVE शुरू करें"
-                android:backgroundTint="#D32F2F"
-                android:textColor="#FFFFFF" />
+                android:textColor="#FFFFFF"
+                android:backgroundTint="#D32F2F" />
 
             <Button
                 android:id="@+id/btnSwitchCamera"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_marginStart="8dp"
-                android:text="कैमरा बदलें" />
+                android:text="कैमरा बदलें"
+                android:textColor="#000000"
+                android:backgroundTint="#FFFFFF" />
         </LinearLayout>
     </LinearLayout>
 
