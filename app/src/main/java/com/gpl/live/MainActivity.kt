@@ -1,9 +1,11 @@
 package com.gpl.live
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -17,25 +19,27 @@ import com.pedro.library.view.OpenGlView
 
 class MainActivity : AppCompatActivity(), ConnectChecker {
 
-    private lateinit var rtmpCamera2: RtmpCamera2
     private lateinit var openGlView: OpenGlView
+    private lateinit var rtmpCamera2: RtmpCamera2
     private lateinit var overlayWebView: WebView
+    private lateinit var etOverlayUrl: EditText
+    private lateinit var btnToggleOverlay: Button
     private lateinit var etRtmpUrl: EditText
     private lateinit var btnStartStop: Button
+    private var isOverlayVisible = false
 
-    // यहाँ अपने लाइव स्कोरकार्ड का असली लिंक डालें
-    private val OVERLAY_URL = "https://gplchandauli-art.github.io/gpl-criccast/"
-
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         openGlView = findViewById(R.id.openGlView)
         overlayWebView = findViewById(R.id.overlayWebView)
+        etOverlayUrl = findViewById(R.id.etOverlayUrl)
+        btnToggleOverlay = findViewById(R.id.btnToggleOverlay)
         etRtmpUrl = findViewById(R.id.etRtmpUrl)
         btnStartStop = findViewById(R.id.btnStartStop)
         val btnSwitchCamera = findViewById<Button>(R.id.btnSwitchCamera)
-        
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
@@ -43,29 +47,50 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
             ActivityCompat.requestPermissions(
                 this,
                 arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
-                100
+                1
             )
         }
 
+        // ट्रांसपेरेंट ओवरले WebView सेटअप (टच पास-थ्रू के साथ ताकि बटन न दबें)
         overlayWebView.setBackgroundColor(Color.TRANSPARENT)
         overlayWebView.settings.javaScriptEnabled = true
+        overlayWebView.settings.domStorageEnabled = true
         overlayWebView.webViewClient = WebViewClient()
-        overlayWebView.loadUrl(OVERLAY_URL)
+        overlayWebView.setOnTouchListener { _, _ -> false }
+
+        btnToggleOverlay.setOnClickListener {
+            if (!isOverlayVisible) {
+                val url = etOverlayUrl.text.toString().trim()
+                if (url.isEmpty()) {
+                    Toast.makeText(this, "पहले ऊपर Overlay URL डालें", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                overlayWebView.loadUrl(url)
+                overlayWebView.visibility = View.VISIBLE
+                btnToggleOverlay.text = "ओवरले OFF"
+                isOverlayVisible = true
+            } else {
+                overlayWebView.loadUrl("about:blank")
+                overlayWebView.visibility = View.GONE
+                btnToggleOverlay.text = "ओवरले ON"
+                isOverlayVisible = false
+            }
+        }
 
         rtmpCamera2 = RtmpCamera2(openGlView, this)
 
         btnStartStop.setOnClickListener {
+            val url = etRtmpUrl.text.toString().trim()
+            if (url.isEmpty()) {
+                Toast.makeText(this, "कृपया RTMP Stream URL डालें", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             if (!rtmpCamera2.isStreaming) {
-                val url = etRtmpUrl.text.toString().trim()
-                if (url.isEmpty()) {
-                    Toast.makeText(this, "पहले RTMP URL और Stream Key डालें", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo(1280, 720, 30, 2500 * 1024, 0)) {
+                if (rtmpCamera2.prepareAudio() && rtmpCamera2.prepareVideo()) {
                     rtmpCamera2.startStream(url)
                     btnStartStop.text = "LIVE रोकें"
                 } else {
-                    Toast.makeText(this, "कैमरा/ऑडियो शुरू करने में समस्या आई", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "कैमरा/माइक तैयार नहीं हो पाया", Toast.LENGTH_SHORT).show()
                 }
             } else {
                 rtmpCamera2.stopStream()
@@ -77,26 +102,31 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
             try {
                 rtmpCamera2.switchCamera()
             } catch (e: Exception) {
-                Toast.makeText(this, "कैमरा नहीं बदला जा सका", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "कैमरा बदलने में दिक्कत: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     override fun onConnectionStarted(url: String) {}
     override fun onConnectionSuccess() {
-        runOnUiThread { Toast.makeText(this, "Live शुरू हो गया!", Toast.LENGTH_SHORT).show() }
+        runOnUiThread { Toast.makeText(this, "लाइव शुरू हो गया!", Toast.LENGTH_SHORT).show() }
     }
     override fun onConnectionFailed(reason: String) {
         runOnUiThread {
-            Toast.makeText(this, "कनेक्शन फेल: $reason", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "कनेक्शन फेल: $reason", Toast.LENGTH_SHORT).show()
             rtmpCamera2.stopStream()
             btnStartStop.text = "LIVE शुरू करें"
         }
     }
     override fun onNewBitrate(bitrate: Long) {}
     override fun onDisconnect() {
-        runOnUiThread { Toast.makeText(this, "स्ट्रीम डिस्कनेक्ट हो गई", Toast.LENGTH_SHORT).show() }
+        runOnUiThread {
+            Toast.makeText(this, "स्ट्रीम डिस्कनेक्ट हुई", Toast.LENGTH_SHORT).show()
+            btnStartStop.text = "LIVE शुरू करें"
+        }
     }
-    override fun onAuthError() {}
+    override fun onAuthError() {
+        runOnUiThread { Toast.makeText(this, "Stream Key गलत है", Toast.LENGTH_SHORT).show() }
+    }
     override fun onAuthSuccess() {}
 }
