@@ -34,7 +34,8 @@ class MainActivity : AppCompatActivity(), ConnectChecker {
         overlayWebView = findViewById(R.id.overlayWebView)
         etRtmpUrl = findViewById(R.id.etRtmpUrl)
         btnStartStop = findViewById(R.id.btnStartStop)
-        val btnSwitchCamera = findViewById(R.id.btnSwitchCamera)
+        val btnSwitchCamera = findViewById<Button>(R.id.btnSwitchCamera)
+        
 
         if (ActivityCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
             ActivityCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
